@@ -1,8 +1,12 @@
 """
 ComfyUI LTX-2.3 Video Serverless Handler for RunPod
 Supports two modes:
-1. Generated Audio: LTX-2.3 generates audio based on prompt
-2. Custom Audio: Use pre-generated audio (e.g., from ElevenLabs)
+1. Generated Audio: LTX-2.3 generates audio based on prompt (landscape default)
+2. Custom Audio: Use pre-generated audio (e.g., from ElevenLabs) (portrait default)
+
+Workflow node-ID mappings live in modify_workflow_generated_audio /
+modify_workflow_custom_audio below. If the workflow JSON node IDs change,
+update those functions in lockstep.
 """
 
 import runpod
@@ -57,21 +61,65 @@ COMFYUI_HOST = "127.0.0.1"
 COMFYUI_PORT = 8188
 COMFYUI_URL = f"http://{COMFYUI_HOST}:{COMFYUI_PORT}"
 
-DEFAULT_PARAMS = {
-    "width": 720,
+DEFAULT_PARAMS_GENERATED = {
+    "width": 1280,
     "height": 720,
-    "frame_count": 97,
-    "steps": 20,
-    "cfg": 4.0,
+    "frame_count": 121,
     "fps": 25,
+    "cfg": 1.0,
     "seed": None,
     "timeout": 600,
-    "img_compression": 33,
+    "img_compression": 18,
     "i2v_strength_first": 1.0,
-    "i2v_strength_second": 1.0
+    "i2v_strength_second": 0.7,
+    "steps": None,
 }
 
-DEFAULT_NEGATIVE_PROMPT = "static, frozen, no movement, still frame, blurry, jittery, morphing, deformed, warping, extra limbs, bad anatomy, watermark, text, overlay, titles, subtitles, glitch, artifact, low quality, distorted face"
+DEFAULT_PARAMS_CUSTOM_AUDIO = {
+    "width": 720,
+    "height": 1280,
+    "fps": 24,
+    "cfg": 1.0,
+    "seed": None,
+    "timeout": 600,
+    "img_compression": 18,
+    "i2v_strength_first": 1.0,
+    "i2v_strength_second": 0.7,
+    "steps": None,
+}
+
+DEFAULT_NEGATIVE_PROMPT = "pc game, console game, video game, cartoon, childish, ugly"
+
+JSON_SIGMAS_FIRST = [0.85, 0.7250, 0.4219, 0.0]
+JSON_SIGMAS_REFINE = [1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0]
+JSON_STEPS_FIRST = len(JSON_SIGMAS_FIRST) - 1
+JSON_STEPS_REFINE = len(JSON_SIGMAS_REFINE) - 1
+JSON_STEPS_TOTAL = JSON_STEPS_FIRST + JSON_STEPS_REFINE
+
+
+def _resample_sigmas(reference: list, new_step_count: int) -> str:
+    n_sigmas = new_step_count + 1
+    ref_len = len(reference)
+    if n_sigmas == ref_len:
+        return ", ".join(f"{s:g}" for s in reference)
+    out = []
+    for i in range(n_sigmas):
+        pos = i * (ref_len - 1) / (n_sigmas - 1)
+        lo = int(pos)
+        hi = min(lo + 1, ref_len - 1)
+        frac = pos - lo
+        out.append(reference[lo] * (1 - frac) + reference[hi] * frac)
+    return ", ".join(f"{v:g}" for v in out)
+
+
+def _split_steps(total: int) -> tuple[int, int]:
+    if total <= 0:
+        raise ValueError(f"steps must be >= 1, got {total}")
+    if total == JSON_STEPS_TOTAL:
+        return (JSON_STEPS_FIRST, JSON_STEPS_REFINE)
+    first = max(1, round(total * JSON_STEPS_FIRST / JSON_STEPS_TOTAL))
+    refine = max(1, total - first)
+    return (first, refine)
 
 INFRA_FAILURE_WINDOW_SECONDS = int(os.getenv("INFRA_FAILURE_WINDOW_SECONDS", "600"))
 INFRA_FAILURE_THRESHOLD = int(os.getenv("INFRA_FAILURE_THRESHOLD", "3"))
@@ -334,7 +382,48 @@ def load_workflow(workflow_name: str = "generated_audio") -> Dict:
         logger.error(f"Failed to load workflow: {e}")
         raise
 
+def _apply_steps(workflow: Dict, params: Dict, node_first: str, node_refine: str) -> None:
+    steps = params.get("steps")
+    if steps is None:
+        return
+    first, refine = _split_steps(int(steps))
+    logger.warning(
+        f"Overriding ManualSigmas via steps={steps} "
+        f"(first={first}, refine={refine}; JSON default was {JSON_STEPS_FIRST}+{JSON_STEPS_REFINE}={JSON_STEPS_TOTAL}). "
+        "Output may drift from Lightricks' calibrated schedule."
+    )
+    if node_first in workflow:
+        workflow[node_first]["inputs"]["sigmas"] = _resample_sigmas(JSON_SIGMAS_FIRST, first)
+    if node_refine in workflow:
+        workflow[node_refine]["inputs"]["sigmas"] = _resample_sigmas(JSON_SIGMAS_REFINE, refine)
+
+
+def _set_input(workflow: Dict, node_id: str, key: str, value) -> None:
+    if node_id in workflow:
+        workflow[node_id]["inputs"][key] = value
+
+
 def modify_workflow_generated_audio(workflow: Dict, params: Dict) -> Dict:
+    """Configure the generated-audio workflow for one job.
+
+    Node-ID map (must stay in sync with workflow_generated_audio.json):
+      269       LoadImage                  .image
+      267:266   PrimitiveStringMultiline   .value  (user prompt → expander)
+      267:247   CLIPTextEncode             .text   (negative)
+      267:216   RandomNoise                .noise_seed (first-pass)
+      267:237   RandomNoise                .noise_seed (refinement)
+      267:225   PrimitiveInt               .value  (frame length)
+      267:260   PrimitiveInt               .value  (fps)
+      267:257   PrimitiveInt               .value  (width)
+      267:258   PrimitiveInt               .value  (height)
+      267:213   CFGGuider                  .cfg    (first-pass)
+      267:231   CFGGuider                  .cfg    (refinement)
+      267:248   LTXVPreprocess             .img_compression
+      267:230   LTXVImgToVideoInplace      .strength (first-pass)
+      267:249   LTXVImgToVideoInplace      .strength (refinement)
+      267:211   ManualSigmas               .sigmas (first-pass schedule)
+      267:252   ManualSigmas               .sigmas (refinement schedule)
+    """
     logger.info("Configuring workflow for GENERATED AUDIO mode...")
     seed = params.get("seed")
     if seed is None or seed == -1:
@@ -342,43 +431,47 @@ def modify_workflow_generated_audio(workflow: Dict, params: Dict) -> Dict:
         logger.info(f"Generated random seed: {seed}")
         params["seed"] = seed
 
-    if "98" in workflow:
-        workflow["98"]["inputs"]["image"] = "input_image.png"
-    if "92:3" in workflow:
-        workflow["92:3"]["inputs"]["text"] = params["prompt"]
-    if "92:4" in workflow:
-        workflow["92:4"]["inputs"]["text"] = params.get("negative_prompt", DEFAULT_NEGATIVE_PROMPT)
-    for node_id in ["92:11", "92:67"]:
-        if node_id in workflow:
-            workflow[node_id]["inputs"]["noise_seed"] = seed
-    if "92:62" in workflow:
-        workflow["92:62"]["inputs"]["value"] = params["frame_count"]
-    if "92:9" in workflow:
-        workflow["92:9"]["inputs"]["steps"] = params["steps"]
-    if "92:47" in workflow:
-        workflow["92:47"]["inputs"]["cfg"] = params["cfg"]
-    if "92:22" in workflow:
-        workflow["92:22"]["inputs"]["frame_rate"] = params["fps"]
-    if "92:51" in workflow:
-        workflow["92:51"]["inputs"]["frame_rate"] = params["fps"]
-    if "92:97" in workflow:
-        workflow["92:97"]["inputs"]["fps"] = params["fps"]
-    if "92:99" in workflow:
-        workflow["92:99"]["inputs"]["img_compression"] = params.get("img_compression", 33)
-    if "92:107" in workflow:
-        workflow["92:107"]["inputs"]["strength"] = params.get("i2v_strength_first", 1.0)
-    if "92:108" in workflow:
-        workflow["92:108"]["inputs"]["strength"] = params.get("i2v_strength_second", 1.0)
-    # Resolution - resize input image to requested dimensions
-    if "102" in workflow:
-        workflow["102"]["inputs"]["resize_type.width"] = params["width"]
-        workflow["102"]["inputs"]["resize_type.height"] = params["height"]
-    # Spatial upscaler - set longer edge to match requested dimensions
-    if "92:106" in workflow:
-        workflow["92:106"]["inputs"]["longer_edge"] = max(params["width"], params["height"])
+    _set_input(workflow, "269", "image", "input_image.png")
+    _set_input(workflow, "267:266", "value", params["prompt"])
+    _set_input(workflow, "267:247", "text", params.get("negative_prompt", DEFAULT_NEGATIVE_PROMPT))
+    _set_input(workflow, "267:216", "noise_seed", seed)
+    _set_input(workflow, "267:237", "noise_seed", seed)
+    _set_input(workflow, "267:225", "value", int(params["frame_count"]))
+    _set_input(workflow, "267:260", "value", int(params["fps"]))
+    _set_input(workflow, "267:257", "value", int(params["width"]))
+    _set_input(workflow, "267:258", "value", int(params["height"]))
+    _set_input(workflow, "267:213", "cfg", float(params["cfg"]))
+    _set_input(workflow, "267:231", "cfg", float(params["cfg"]))
+    _set_input(workflow, "267:248", "img_compression", int(params["img_compression"]))
+    _set_input(workflow, "267:230", "strength", float(params["i2v_strength_first"]))
+    _set_input(workflow, "267:249", "strength", float(params["i2v_strength_second"]))
+
+    _apply_steps(workflow, params, "267:211", "267:252")
     return workflow
 
+
 def modify_workflow_custom_audio(workflow: Dict, params: Dict, audio_duration: float) -> Dict:
+    """Configure the custom-audio workflow for one job.
+
+    Node-ID map (must stay in sync with workflow_custom_audio.json):
+      269       LoadImage                  .image
+      276       LoadAudio                  .audio
+      340:319   PrimitiveStringMultiline   .value  (prompt)
+      340:314   CLIPTextEncode             .text   (negative)
+      340:285   RandomNoise                .noise_seed (first-pass)
+      340:286   RandomNoise                .noise_seed (refinement)
+      340:323   PrimitiveInt               .value  (fps)
+      340:330   PrimitiveInt               .value  (width)
+      340:324   PrimitiveInt               .value  (height)
+      340:331   PrimitiveFloat             .value  (duration seconds; drives frame count)
+      340:290   CFGGuider                  .cfg    (first-pass)
+      340:315   CFGGuider                  .cfg    (refinement)
+      340:334   LTXVPreprocess             .img_compression
+      340:296   LTXVImgToVideoInplace      .strength (first-pass)
+      340:325   LTXVImgToVideoInplace      .strength (refinement)
+      340:289   ManualSigmas               .sigmas (first-pass schedule)
+      340:308   ManualSigmas               .sigmas (refinement schedule)
+    """
     logger.info("Configuring workflow for CUSTOM AUDIO mode...")
     seed = params.get("seed")
     if seed is None or seed == -1:
@@ -386,42 +479,25 @@ def modify_workflow_custom_audio(workflow: Dict, params: Dict, audio_duration: f
         logger.info(f"Generated random seed: {seed}")
         params["seed"] = seed
 
-    fps = params["fps"]
-    frame_count = int(audio_duration * fps) + 1
-    logger.info(f"Calculated frame count: {frame_count} ({audio_duration:.2f}s x {fps}fps)")
+    logger.info(f"Audio duration: {audio_duration:.2f}s @ {params['fps']}fps")
 
-    if "98" in workflow:
-        workflow["98"]["inputs"]["image"] = "input_image.png"
-    if "92:3" in workflow:
-        workflow["92:3"]["inputs"]["text"] = params["prompt"]
-    if "92:4" in workflow:
-        workflow["92:4"]["inputs"]["text"] = params.get("negative_prompt", DEFAULT_NEGATIVE_PROMPT)
-    for node_id in ["92:11", "92:67"]:
-        if node_id in workflow:
-            workflow[node_id]["inputs"]["noise_seed"] = seed
-    if "92:9" in workflow:
-        workflow["92:9"]["inputs"]["steps"] = params["steps"]
-    if "92:47" in workflow:
-        workflow["92:47"]["inputs"]["cfg"] = params["cfg"]
-    if "92:114" in workflow:
-        workflow["92:114"]["inputs"]["audio"] = "input_audio.mp3"
-    if "92:115" in workflow:
-        workflow["92:115"]["inputs"]["value"] = float(fps)
-    if "92:97" in workflow:
-        workflow["92:97"]["inputs"]["fps"] = fps
-    if "92:99" in workflow:
-        workflow["92:99"]["inputs"]["img_compression"] = params.get("img_compression", 33)
-    if "92:107" in workflow:
-        workflow["92:107"]["inputs"]["strength"] = params.get("i2v_strength_first", 1.0)
-    if "92:108" in workflow:
-        workflow["92:108"]["inputs"]["strength"] = params.get("i2v_strength_second", 0.7)
-    # Resolution - resize input image to requested dimensions
-    if "102" in workflow:
-        workflow["102"]["inputs"]["resize_type.width"] = params["width"]
-        workflow["102"]["inputs"]["resize_type.height"] = params["height"]
-    # Spatial upscaler - set longer edge to match requested dimensions
-    if "92:106" in workflow:
-        workflow["92:106"]["inputs"]["longer_edge"] = max(params["width"], params["height"])
+    _set_input(workflow, "269", "image", "input_image.png")
+    _set_input(workflow, "276", "audio", "input_audio.mp3")
+    _set_input(workflow, "340:319", "value", params["prompt"])
+    _set_input(workflow, "340:314", "text", params.get("negative_prompt", DEFAULT_NEGATIVE_PROMPT))
+    _set_input(workflow, "340:285", "noise_seed", seed)
+    _set_input(workflow, "340:286", "noise_seed", seed)
+    _set_input(workflow, "340:323", "value", int(params["fps"]))
+    _set_input(workflow, "340:330", "value", int(params["width"]))
+    _set_input(workflow, "340:324", "value", int(params["height"]))
+    _set_input(workflow, "340:331", "value", float(audio_duration))
+    _set_input(workflow, "340:290", "cfg", float(params["cfg"]))
+    _set_input(workflow, "340:315", "cfg", float(params["cfg"]))
+    _set_input(workflow, "340:334", "img_compression", int(params["img_compression"]))
+    _set_input(workflow, "340:296", "strength", float(params["i2v_strength_first"]))
+    _set_input(workflow, "340:325", "strength", float(params["i2v_strength_second"]))
+
+    _apply_steps(workflow, params, "340:289", "340:308")
     return workflow
 
 def queue_prompt(workflow: Dict) -> str:
@@ -545,27 +621,29 @@ def handler(job: Dict) -> Dict:
         mode = "custom_audio" if has_custom_audio else "generated_audio"
         logger.info(f"Mode: {mode.upper()}")
 
+        defaults = DEFAULT_PARAMS_CUSTOM_AUDIO if has_custom_audio else DEFAULT_PARAMS_GENERATED
         params = {
             "image": job_input["image"],
             "prompt": job_input["prompt"],
             "negative_prompt": job_input.get("negative_prompt", DEFAULT_NEGATIVE_PROMPT),
-            "width": job_input.get("width", DEFAULT_PARAMS["width"]),
-            "height": job_input.get("height", DEFAULT_PARAMS["height"]),
-            "frame_count": job_input.get("frame_count", DEFAULT_PARAMS["frame_count"]),
-            "steps": job_input.get("steps", DEFAULT_PARAMS["steps"]),
-            "cfg": job_input.get("cfg", DEFAULT_PARAMS["cfg"]),
-            "fps": job_input.get("fps", DEFAULT_PARAMS["fps"]),
-            "seed": job_input.get("seed", DEFAULT_PARAMS["seed"]),
-            "timeout": job_input.get("timeout", DEFAULT_PARAMS["timeout"]),
-            "img_compression": job_input.get("img_compression", DEFAULT_PARAMS["img_compression"]),
-            "i2v_strength_first": job_input.get("i2v_strength_first", DEFAULT_PARAMS["i2v_strength_first"]),
-            "i2v_strength_second": job_input.get("i2v_strength_second", DEFAULT_PARAMS["i2v_strength_second"])
+            "width": job_input.get("width", defaults["width"]),
+            "height": job_input.get("height", defaults["height"]),
+            "fps": job_input.get("fps", defaults["fps"]),
+            "cfg": job_input.get("cfg", defaults["cfg"]),
+            "seed": job_input.get("seed", defaults["seed"]),
+            "timeout": job_input.get("timeout", defaults["timeout"]),
+            "img_compression": job_input.get("img_compression", defaults["img_compression"]),
+            "i2v_strength_first": job_input.get("i2v_strength_first", defaults["i2v_strength_first"]),
+            "i2v_strength_second": job_input.get("i2v_strength_second", defaults["i2v_strength_second"]),
+            "steps": job_input.get("steps", defaults["steps"]),
         }
+        if not has_custom_audio:
+            params["frame_count"] = job_input.get("frame_count", DEFAULT_PARAMS_GENERATED["frame_count"])
 
         logger.info("Input parameters:")
         logger.info(f"  Prompt: {params['prompt'][:100]}...")
-        logger.info(f"  Resolution: {params['width']}x{params['height']}, longer_edge={max(params['width'], params['height'])}")
-        logger.info(f"  Steps: {params['steps']}, CFG: {params['cfg']}, FPS: {params['fps']}")
+        logger.info(f"  Resolution: {params['width']}x{params['height']}")
+        logger.info(f"  Steps: {params['steps'] or 'JSON-default (3+8=11)'}, CFG: {params['cfg']}, FPS: {params['fps']}")
         logger.info(f"  Seed: {params['seed'] or 'random'}")
         logger.info(f"  I2V Strength: first={params['i2v_strength_first']}, second={params['i2v_strength_second']}")
 

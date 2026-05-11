@@ -33,7 +33,7 @@ RUN python3.12 -m ensurepip --upgrade \
 
 RUN pip install --no-cache-dir torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
 
-RUN git clone --branch v0.16.3 --depth 1 https://github.com/comfyanonymous/ComfyUI.git /comfyui
+RUN git clone --branch v0.21.0 --depth 1 https://github.com/comfyanonymous/ComfyUI.git /comfyui
 WORKDIR /comfyui
 RUN pip install --no-cache-dir -r requirements.txt
 

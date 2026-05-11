@@ -1,12 +1,31 @@
 {
-  "75": {
+  "269": {
     "inputs": {
-      "filename_prefix": "video/LTX_2.0_i2v",
+      "image": "ep1_scene1_2.png"
+    },
+    "class_type": "LoadImage",
+    "_meta": {
+      "title": "Load Image"
+    }
+  },
+  "276": {
+    "inputs": {
+      "audio": "e01_s01_001_kavi.mp3",
+      "audioUI": "/api/view?filename=e01_s01_001_kavi.mp3&type=input&subfolder=&rand=0.5774959659201151"
+    },
+    "class_type": "LoadAudio",
+    "_meta": {
+      "title": "Load Audio"
+    }
+  },
+  "341": {
+    "inputs": {
+      "filename_prefix": "video/LTX_2.3_ia2v",
       "format": "auto",
       "codec": "auto",
       "video-preview": "",
       "video": [
-        "92:97",
+        "340:312",
         0
       ]
     },
@@ -15,79 +34,119 @@
       "title": "Save Video"
     }
   },
-  "98": {
+  "340:285": {
     "inputs": {
-      "image": "ep1_scene1_4 (2).png"
+      "noise_seed": 42
     },
-    "class_type": "LoadImage",
+    "class_type": "RandomNoise",
     "_meta": {
-      "title": "Load Image"
+      "title": "RandomNoise"
     }
   },
-  "102": {
+  "340:286": {
     "inputs": {
-      "resize_type": "scale dimensions",
-      "resize_type.width": 720,
-      "resize_type.height": 720,
-      "resize_type.crop": "center",
-      "scale_method": "lanczos",
-      "input": [
-        "98",
+      "noise_seed": 958775283091688
+    },
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "RandomNoise"
+    }
+  },
+  "340:287": {
+    "inputs": {
+      "video_latent": [
+        "340:296",
         0
+      ],
+      "audio_latent": [
+        "340:309",
+        1
       ]
     },
-    "class_type": "ResizeImageMaskNode",
+    "class_type": "LTXVConcatAVLatent",
     "_meta": {
-      "title": "Resize Image/Mask"
+      "title": "LTXVConcatAVLatent"
     }
   },
-  "92:9": {
+  "340:288": {
     "inputs": {
-      "steps": 20,
-      "max_shift": 2.05,
-      "base_shift": 0.95,
-      "stretch": true,
-      "terminal": 0.1,
-      "latent": [
-        "92:56",
-        0
-      ]
-    },
-    "class_type": "LTXVScheduler",
-    "_meta": {
-      "title": "LTXVScheduler"
-    }
-  },
-  "92:66": {
-    "inputs": {
-      "sampler_name": "gradient_estimation"
+      "sampler_name": "euler_cfg_pp"
     },
     "class_type": "KSamplerSelect",
     "_meta": {
       "title": "KSamplerSelect"
     }
   },
-  "92:73": {
+  "340:289": {
     "inputs": {
-      "sigmas": "0.909375, 0.725, 0.421875, 0.0"
+      "sigmas": "0.85, 0.7250, 0.4219, 0.0"
     },
     "class_type": "ManualSigmas",
     "_meta": {
       "title": "ManualSigmas"
     }
   },
-  "92:81": {
+  "340:290": {
     "inputs": {
+      "cfg": 1,
+      "model": [
+        "340:293",
+        0
+      ],
       "positive": [
-        "92:22",
+        "340:292",
         0
       ],
       "negative": [
-        "92:22",
+        "340:292",
+        1
+      ]
+    },
+    "class_type": "CFGGuider",
+    "_meta": {
+      "title": "CFGGuider"
+    }
+  },
+  "340:291": {
+    "inputs": {
+      "noise": [
+        "340:286",
+        0
+      ],
+      "guider": [
+        "340:315",
+        0
+      ],
+      "sampler": [
+        "340:298",
+        0
+      ],
+      "sigmas": [
+        "340:308",
+        0
+      ],
+      "latent_image": [
+        "340:326",
+        0
+      ]
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "SamplerCustomAdvanced"
+    }
+  },
+  "340:292": {
+    "inputs": {
+      "positive": [
+        "340:307",
+        0
+      ],
+      "negative": [
+        "340:307",
         1
       ],
       "latent": [
-        "92:80",
+        "340:309",
         0
       ]
     },
@@ -96,158 +155,68 @@
       "title": "LTXVCropGuides"
     }
   },
-  "92:82": {
-    "inputs": {
-      "cfg": 1,
-      "model": [
-        "92:68",
-        0
-      ],
-      "positive": [
-        "92:81",
-        0
-      ],
-      "negative": [
-        "92:81",
-        1
-      ]
-    },
-    "class_type": "CFGGuider",
-    "_meta": {
-      "title": "CFGGuider"
-    }
-  },
-  "92:89": {
-    "inputs": {
-      "width": [
-        "92:105",
-        0
-      ],
-      "height": [
-        "92:105",
-        1
-      ],
-      "batch_size": 1,
-      "color": 0
-    },
-    "class_type": "EmptyImage",
-    "_meta": {
-      "title": "EmptyImage"
-    }
-  },
-  "92:41": {
-    "inputs": {
-      "noise": [
-        "92:11",
-        0
-      ],
-      "guider": [
-        "92:47",
-        0
-      ],
-      "sampler": [
-        "92:8",
-        0
-      ],
-      "sigmas": [
-        "92:9",
-        0
-      ],
-      "latent_image": [
-        "92:56",
-        0
-      ]
-    },
-    "class_type": "SamplerCustomAdvanced",
-    "_meta": {
-      "title": "SamplerCustomAdvanced"
-    }
-  },
-  "92:67": {
-    "inputs": {
-      "noise_seed": 0
-    },
-    "class_type": "RandomNoise",
-    "_meta": {
-      "title": "RandomNoise"
-    }
-  },
-  "92:80": {
-    "inputs": {
-      "av_latent": [
-        "92:41",
-        0
-      ]
-    },
-    "class_type": "LTXVSeparateAVLatent",
-    "_meta": {
-      "title": "LTXVSeparateAVLatent"
-    }
-  },
-  "92:95": {
+  "340:295": {
     "inputs": {
       "samples": [
-        "92:94",
+        "340:309",
+        0
+      ],
+      "upscale_model": [
+        "340:313",
         0
       ],
       "vae": [
-        "92:1",
+        "340:317",
         2
       ]
     },
-    "class_type": "VAEDecode",
+    "class_type": "LTXVLatentUpsampler",
     "_meta": {
-      "title": "VAE Decode"
+      "title": "LTXVLatentUpsampler"
     }
   },
-  "92:94": {
+  "340:296": {
     "inputs": {
-      "av_latent": [
-        "92:70",
-        1
-      ]
-    },
-    "class_type": "LTXVSeparateAVLatent",
-    "_meta": {
-      "title": "LTXVSeparateAVLatent"
-    }
-  },
-  "92:70": {
-    "inputs": {
-      "noise": [
-        "92:67",
+      "strength": 1,
+      "bypass": [
+        "340:305",
         0
       ],
-      "guider": [
-        "92:82",
+      "vae": [
+        "340:317",
+        2
+      ],
+      "image": [
+        "340:334",
         0
       ],
-      "sampler": [
-        "92:66",
-        0
-      ],
-      "sigmas": [
-        "92:73",
-        0
-      ],
-      "latent_image": [
-        "92:83",
+      "latent": [
+        "340:295",
         0
       ]
     },
-    "class_type": "SamplerCustomAdvanced",
+    "class_type": "LTXVImgToVideoInplace",
     "_meta": {
-      "title": "SamplerCustomAdvanced"
+      "title": "LTXVImgToVideoInplace"
     }
   },
-  "92:96": {
+  "340:298": {
+    "inputs": {
+      "sampler_name": "euler_ancestral_cfg_pp"
+    },
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "KSamplerSelect"
+    }
+  },
+  "340:303": {
     "inputs": {
       "samples": [
-        "92:94",
+        "340:311",
         1
       ],
       "audio_vae": [
-        "92:48",
+        "340:335",
         0
       ]
     },
@@ -256,144 +225,34 @@
       "title": "LTXV Audio VAE Decode"
     }
   },
-  "92:48": {
+  "340:306": {
     "inputs": {
-      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors"
-    },
-    "class_type": "LTXVAudioVAELoader",
-    "_meta": {
-      "title": "LTXV Audio VAE Loader"
-    }
-  },
-  "92:84": {
-    "inputs": {
-      "samples": [
-        "92:81",
-        2
-      ],
-      "upscale_model": [
-        "92:76",
+      "text": [
+        "340:319",
         0
       ],
-      "vae": [
-        "92:1",
-        2
-      ]
-    },
-    "class_type": "LTXVLatentUpsampler",
-    "_meta": {
-      "title": "spatial"
-    }
-  },
-  "92:90": {
-    "inputs": {
-      "upscale_method": "lanczos",
-      "scale_by": 0.5,
-      "image": [
-        "92:89",
+      "clip": [
+        "340:318",
         0
       ]
     },
-    "class_type": "ImageScaleBy",
+    "class_type": "CLIPTextEncode",
     "_meta": {
-      "title": "Upscale Image By"
+      "title": "CLIP Text Encode (Prompt)"
     }
   },
-  "92:62": {
-    "inputs": {
-      "value": 161
-    },
-    "class_type": "PrimitiveInt",
-    "_meta": {
-      "title": "Length"
-    }
-  },
-  "92:91": {
-    "inputs": {
-      "image": [
-        "92:90",
-        0
-      ]
-    },
-    "class_type": "GetImageSize",
-    "_meta": {
-      "title": "Get Image Size"
-    }
-  },
-  "92:105": {
-    "inputs": {
-      "image": [
-        "102",
-        0
-      ]
-    },
-    "class_type": "GetImageSize",
-    "_meta": {
-      "title": "Get Image Size"
-    }
-  },
-  "92:43": {
-    "inputs": {
-      "width": [
-        "92:91",
-        0
-      ],
-      "height": [
-        "92:91",
-        1
-      ],
-      "length": [
-        "92:116",
-        0
-      ],
-      "batch_size": 1
-    },
-    "class_type": "EmptyLTXVLatentVideo",
-    "_meta": {
-      "title": "EmptyLTXVLatentVideo"
-    }
-  },
-  "92:83": {
-    "inputs": {
-      "video_latent": [
-        "92:108",
-        0
-      ],
-      "audio_latent": [
-        "92:80",
-        1
-      ]
-    },
-    "class_type": "LTXVConcatAVLatent",
-    "_meta": {
-      "title": "LTXVConcatAVLatent"
-    }
-  },
-  "92:106": {
-    "inputs": {
-      "longer_edge": 1536,
-      "images": [
-        "102",
-        0
-      ]
-    },
-    "class_type": "ResizeImagesByLongerEdge",
-    "_meta": {
-      "title": "Resize Images by Longer Edge"
-    }
-  },
-  "92:22": {
+  "340:307": {
     "inputs": {
       "frame_rate": [
-        "92:115",
+        "340:304",
         0
       ],
       "positive": [
-        "92:3",
+        "340:306",
         0
       ],
       "negative": [
-        "92:4",
+        "340:314",
         0
       ]
     },
@@ -402,95 +261,72 @@
       "title": "LTXVConditioning"
     }
   },
-  "92:56": {
+  "340:308": {
     "inputs": {
-      "video_latent": [
-        "92:107",
-        0
-      ],
-      "audio_latent": [
-        "92:113",
+      "sigmas": "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"
+    },
+    "class_type": "ManualSigmas",
+    "_meta": {
+      "title": "ManualSigmas"
+    }
+  },
+  "340:309": {
+    "inputs": {
+      "av_latent": [
+        "340:291",
         0
       ]
     },
-    "class_type": "LTXVConcatAVLatent",
+    "class_type": "LTXVSeparateAVLatent",
     "_meta": {
-      "title": "LTXVConcatAVLatent"
+      "title": "LTXVSeparateAVLatent"
     }
   },
-  "92:115": {
+  "340:310": {
     "inputs": {
-      "value": 25
-    },
-    "class_type": "PrimitiveFloat",
-    "_meta": {
-      "title": "Float"
-    }
-  },
-  "92:116": {
-    "inputs": {
-      "expression": "a*b",
-      "a": [
-        "92:114",
-        1
+      "noise": [
+        "340:285",
+        0
       ],
-      "b": [
-        "92:115",
+      "guider": [
+        "340:290",
+        0
+      ],
+      "sampler": [
+        "340:288",
+        0
+      ],
+      "sigmas": [
+        "340:289",
+        0
+      ],
+      "latent_image": [
+        "340:287",
         0
       ]
     },
-    "class_type": "MathExpression|pysssss",
+    "class_type": "SamplerCustomAdvanced",
     "_meta": {
-      "title": "Math Expression \u00f0\u009f\u0090\u008d"
+      "title": "SamplerCustomAdvanced"
     }
   },
-  "92:113": {
+  "340:311": {
     "inputs": {
-      "audio": [
-        "92:114",
-        0
-      ],
-      "audio_vae": [
-        "92:48",
+      "av_latent": [
+        "340:310",
         0
       ]
     },
-    "class_type": "LTXVAudioVAEEncode",
+    "class_type": "LTXVSeparateAVLatent",
     "_meta": {
-      "title": "LTXV Audio VAE Encode"
+      "title": "LTXVSeparateAVLatent"
     }
   },
-  "92:97": {
+  "340:314": {
     "inputs": {
-      "fps": 25,
-      "images": [
-        "92:95",
-        0
-      ],
-      "audio": [
-        "92:114",
-        0
-      ]
-    },
-    "class_type": "CreateVideo",
-    "_meta": {
-      "title": "Create Video"
-    }
-  },
-  "92:8": {
-    "inputs": {
-      "sampler_name": "euler"
-    },
-    "class_type": "KSamplerSelect",
-    "_meta": {
-      "title": "KSamplerSelect"
-    }
-  },
-  "92:4": {
-    "inputs": {
-      "text": "static, frozen, no movement, still frame, blurry, jittery, morphing, deformed, warping, extra limbs, bad anatomy, watermark, text, overlay, titles, subtitles, glitch, artifact, low quality, distorted face",
+      "text": "pc game, console game, video game, cartoon, childish, ugly",
       "clip": [
-        "92:60",
+        "340:318",
         0
       ]
     },
@@ -499,129 +335,19 @@
       "title": "CLIP Text Encode (Prompt)"
     }
   },
-  "92:60": {
-    "inputs": {
-      "text_encoder": "gemma_3_12B_it.safetensors",
-      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors",
-      "device": "default"
-    },
-    "class_type": "LTXAVTextEncoderLoader",
-    "_meta": {
-      "title": "LTXV Audio Text Encoder Loader"
-    }
-  },
-  "92:114": {
-    "inputs": {
-      "audio": "e01_s01_001_maya_stereo.mp3",
-      "start_time": 0,
-      "duration": 0
-    },
-    "class_type": "VHS_LoadAudioUpload",
-    "_meta": {
-      "title": "Load Audio (Upload)\u00f0\u009f\u008e\u00a5\u00f0\u009f\u0085\u00a5\u00f0\u009f\u0085\u0097\u00f0\u009f\u0085\u00a2"
-    }
-  },
-  "92:108": {
-    "inputs": {
-      "strength": 1,
-      "bypass": false,
-      "vae": [
-        "92:1",
-        2
-      ],
-      "image": [
-        "92:99",
-        0
-      ],
-      "latent": [
-        "92:84",
-        0
-      ]
-    },
-    "class_type": "LTXVImgToVideoInplace",
-    "_meta": {
-      "title": "LTXVImgToVideoInplace"
-    }
-  },
-  "92:99": {
-    "inputs": {
-      "img_compression": 33,
-      "image": [
-        "92:106",
-        0
-      ]
-    },
-    "class_type": "LTXVPreprocess",
-    "_meta": {
-      "title": "LTXVPreprocess"
-    }
-  },
-  "92:107": {
-    "inputs": {
-      "strength": 1,
-      "bypass": false,
-      "vae": [
-        "92:1",
-        2
-      ],
-      "image": [
-        "92:99",
-        0
-      ],
-      "latent": [
-        "92:43",
-        0
-      ]
-    },
-    "class_type": "LTXVImgToVideoInplace",
-    "_meta": {
-      "title": "LTXVImgToVideoInplace"
-    }
-  },
-  "92:3": {
-    "inputs": {
-      "text": "\n2D animated Western cartoon style medium shot with bold outlines and flat vibrant colors. A rocky cliff overlooking the vast ocean at sunset with orange and pink sky. Maya, a young woman with flowing auburn hair and bright green eyes, stands at the cliff edge in her light blue floral dress. Jane the young woman standing and speaks: \"The view is absolutely incredible from up here!\" She is speaking continuously, Janes mouth moving in strict sync with the audio track. Jane is enunciating clearly, while gesturing outward with both arms toward the ocean view. Her face is animated with pure joy and amazement, eyes wide with wonder. Her auburn hair flows and bounces in the ocean breeze continuously. Her light blue dress ripples and sways in the wind. Ocean waves crash rhythmically against the rocks below, sending up white spray. The warm sunset light bathes the entire scene in golden hues. The camera holds steady on her.",
-      "clip": [
-        "92:60",
-        0
-      ]
-    },
-    "class_type": "CLIPTextEncode",
-    "_meta": {
-      "title": "CLIP Text Encode (Prompt)"
-    }
-  },
-  "92:1": {
-    "inputs": {
-      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors"
-    },
-    "class_type": "CheckpointLoaderSimple",
-    "_meta": {
-      "title": "Load Checkpoint"
-    }
-  },
-  "92:11": {
-    "inputs": {
-      "noise_seed": 211111976567
-    },
-    "class_type": "RandomNoise",
-    "_meta": {
-      "title": "RandomNoise"
-    }
-  },
-  "92:47": {
+  "340:315": {
     "inputs": {
       "cfg": 1,
       "model": [
-        "92:1",
+        "340:293",
         0
       ],
       "positive": [
-        "92:22",
+        "340:307",
         0
       ],
       "negative": [
-        "92:22",
+        "340:307",
         1
       ]
     },
@@ -630,27 +356,383 @@
       "title": "CFGGuider"
     }
   },
-  "92:76": {
+  "340:316": {
     "inputs": {
-      "model_name": "ltx-2.3-spatial-upscaler-x2-1.0.safetensors"
+      "tile_size": 768,
+      "overlap": 64,
+      "temporal_size": 4096,
+      "temporal_overlap": 4,
+      "samples": [
+        "340:311",
+        0
+      ],
+      "vae": [
+        "340:317",
+        2
+      ]
+    },
+    "class_type": "VAEDecodeTiled",
+    "_meta": {
+      "title": "VAE Decode (Tiled)"
+    }
+  },
+  "340:325": {
+    "inputs": {
+      "strength": 0.7,
+      "bypass": [
+        "340:305",
+        0
+      ],
+      "vae": [
+        "340:317",
+        2
+      ],
+      "image": [
+        "340:334",
+        0
+      ],
+      "latent": [
+        "340:302",
+        0
+      ]
+    },
+    "class_type": "LTXVImgToVideoInplace",
+    "_meta": {
+      "title": "LTXVImgToVideoInplace"
+    }
+  },
+  "340:330": {
+    "inputs": {
+      "value": 720
+    },
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Width"
+    }
+  },
+  "340:333": {
+    "inputs": {
+      "value": 0,
+      "width": [
+        "340:330",
+        0
+      ],
+      "height": [
+        "340:324",
+        0
+      ]
+    },
+    "class_type": "SolidMask",
+    "_meta": {
+      "title": "SolidMask"
+    }
+  },
+  "340:335": {
+    "inputs": {
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors"
+    },
+    "class_type": "LTXVAudioVAELoader",
+    "_meta": {
+      "title": "LTXV Audio VAE Loader"
+    }
+  },
+  "340:305": {
+    "inputs": {
+      "value": false
+    },
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "Switch to Text to Video?"
+    }
+  },
+  "340:294": {
+    "inputs": {
+      "longer_edge": 1536,
+      "images": [
+        "340:297",
+        0
+      ]
+    },
+    "class_type": "ResizeImagesByLongerEdge",
+    "_meta": {
+      "title": "Resize Images by Longer Edge"
+    }
+  },
+  "340:334": {
+    "inputs": {
+      "img_compression": 18,
+      "image": [
+        "340:294",
+        0
+      ]
+    },
+    "class_type": "LTXVPreprocess",
+    "_meta": {
+      "title": "LTXVPreprocess"
+    }
+  },
+  "340:301": {
+    "inputs": {
+      "expression": "a/2",
+      "values.a": [
+        "340:324",
+        0
+      ]
+    },
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Math Expression"
+    }
+  },
+  "340:299": {
+    "inputs": {
+      "expression": "a/2",
+      "values.a": [
+        "340:330",
+        0
+      ]
+    },
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Math Expression"
+    }
+  },
+  "340:304": {
+    "inputs": {
+      "expression": "a",
+      "values.a": [
+        "340:323",
+        0
+      ]
+    },
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Math Expression"
+    }
+  },
+  "340:312": {
+    "inputs": {
+      "fps": [
+        "340:304",
+        0
+      ],
+      "images": [
+        "340:316",
+        0
+      ],
+      "audio": [
+        "340:303",
+        0
+      ]
+    },
+    "class_type": "CreateVideo",
+    "_meta": {
+      "title": "Create Video"
+    }
+  },
+  "340:331": {
+    "inputs": {
+      "value": 2
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "Duration"
+    }
+  },
+  "340:323": {
+    "inputs": {
+      "value": 24
+    },
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Frame Rate"
+    }
+  },
+  "340:302": {
+    "inputs": {
+      "width": [
+        "340:299",
+        1
+      ],
+      "height": [
+        "340:301",
+        1
+      ],
+      "length": [
+        "340:329",
+        1
+      ],
+      "batch_size": 1
+    },
+    "class_type": "EmptyLTXVLatentVideo",
+    "_meta": {
+      "title": "EmptyLTXVLatentVideo"
+    }
+  },
+  "340:329": {
+    "inputs": {
+      "expression": "a * b + 1",
+      "values.a": [
+        "340:331",
+        0
+      ],
+      "values.b": [
+        "340:323",
+        0
+      ]
+    },
+    "class_type": "ComfyMathExpression",
+    "_meta": {
+      "title": "Math Expression"
+    }
+  },
+  "340:324": {
+    "inputs": {
+      "value": 1280
+    },
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Height"
+    }
+  },
+  "340:332": {
+    "inputs": {
+      "start_index": 0,
+      "duration": [
+        "340:331",
+        0
+      ],
+      "audio": [
+        "276",
+        0
+      ]
+    },
+    "class_type": "TrimAudioDuration",
+    "_meta": {
+      "title": "Trim Audio Duration"
+    }
+  },
+  "340:328": {
+    "inputs": {
+      "audio": [
+        "340:332",
+        0
+      ],
+      "audio_vae": [
+        "340:335",
+        0
+      ]
+    },
+    "class_type": "LTXVAudioVAEEncode",
+    "_meta": {
+      "title": "LTXV Audio VAE Encode"
+    }
+  },
+  "340:326": {
+    "inputs": {
+      "video_latent": [
+        "340:325",
+        0
+      ],
+      "audio_latent": [
+        "340:327",
+        0
+      ]
+    },
+    "class_type": "LTXVConcatAVLatent",
+    "_meta": {
+      "title": "LTXVConcatAVLatent"
+    }
+  },
+  "340:327": {
+    "inputs": {
+      "samples": [
+        "340:328",
+        0
+      ],
+      "mask": [
+        "340:333",
+        0
+      ]
+    },
+    "class_type": "SetLatentNoiseMask",
+    "_meta": {
+      "title": "Set Latent Noise Mask"
+    }
+  },
+  "340:313": {
+    "inputs": {
+      "model_name": "ltx-2.3-spatial-upscaler-x2-1.1.safetensors"
     },
     "class_type": "LatentUpscaleModelLoader",
     "_meta": {
       "title": "Load Latent Upscale Model"
     }
   },
-  "92:68": {
+  "340:293": {
     "inputs": {
       "lora_name": "ltx-2.3-22b-distilled-lora-384.safetensors",
-      "strength_model": 1,
+      "strength_model": 0.5,
       "model": [
-        "92:1",
+        "340:317",
         0
       ]
     },
     "class_type": "LoraLoaderModelOnly",
     "_meta": {
-      "title": "LoraLoaderModelOnly"
+      "title": "Load LoRA"
+    }
+  },
+  "340:317": {
+    "inputs": {
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors"
+    },
+    "class_type": "CheckpointLoaderSimple",
+    "_meta": {
+      "title": "Load Checkpoint"
+    }
+  },
+  "340:318": {
+    "inputs": {
+      "text_encoder": "gemma_3_12B_it_fp4_mixed.safetensors",
+      "ckpt_name": "ltx-2.3-22b-dev-fp8.safetensors",
+      "device": "default"
+    },
+    "class_type": "LTXAVTextEncoderLoader",
+    "_meta": {
+      "title": "LTXV Audio Text Encoder Loader"
+    }
+  },
+  "340:319": {
+    "inputs": {
+      "value": "A young tiger cub with bright orange fur and black stripes sits centered in a misty forest clearing, looking directly toward the camera. She tilts her head slightly upward, ears perking forward, eyes widening with wonder as she gazes into the distance. Her mouth opens and moves in clear, deliberate sync with her speech as she says cheerfully: \"So much out there.\" She enunciates each word distinctly, lips and jaw moving naturally. Golden volumetric light rays drift gently through the misty air above her, soft particles floating in the warm beams. Her fur shifts subtly with her breathing. The camera holds completely steady throughout—no pan, no push-in, no movement. Audio: a young, bright, cheerful female voice speaking the line clearly, with quiet forest ambience—soft birdsong, gentle rustling leaves—underneath."
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Prompt"
+    }
+  },
+  "340:297": {
+    "inputs": {
+      "resize_type": "scale dimensions",
+      "resize_type.width": [
+        "340:330",
+        0
+      ],
+      "resize_type.height": [
+        "340:324",
+        0
+      ],
+      "resize_type.crop": "center",
+      "scale_method": "lanczos",
+      "input": [
+        "269",
+        0
+      ]
+    },
+    "class_type": "ResizeImageMaskNode",
+    "_meta": {
+      "title": "Resize Image/Mask"
     }
   }
 }
