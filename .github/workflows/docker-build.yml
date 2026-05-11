@@ -40,7 +40,7 @@ jobs:
           context: .
           push: true
           tags: |
-            sirdrafton/comfyui-ltx2-serverless:ltx23
-            sirdrafton/comfyui-ltx2-serverless:${{ github.sha }}
+            sirdrafton/comfyui-ltx23-serverless:latest
+            sirdrafton/comfyui-ltx23-serverless:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
