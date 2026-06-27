@@ -39,8 +39,11 @@ jobs:
         with:
           context: .
           push: true
+          # :latest only ever builds from main, so a canary build on a feature
+          # branch (via workflow_dispatch) cannot overwrite what production pulls.
+          # Non-main builds publish :canary plus the immutable :${sha}.
           tags: |
-            sirdrafton/comfyui-ltx23-serverless:latest
             sirdrafton/comfyui-ltx23-serverless:${{ github.sha }}
+            ${{ github.ref == 'refs/heads/main' && 'sirdrafton/comfyui-ltx23-serverless:latest' || 'sirdrafton/comfyui-ltx23-serverless:canary' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
