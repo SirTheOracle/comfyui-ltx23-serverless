@@ -1,10 +1,12 @@
 #!/bin/bash
 # LTX-2.3 serverless worker startup.
 #
-# Models are mirrored to Cloudflare R2 (models.anim8e2e.ai) and pulled in parallel
-# with aria2c + SHA-256 validation. HuggingFace is a FALLBACK only: its Xet large-file
-# path intermittently throttles to <1 MB/s, which — combined with RunPod's serverless
-# boot kill-window — crash-loops workers that re-download ~48 GB on every cold boot.
+# Models live in Cloudflare R2 and are pulled in parallel with aria2c + SHA-256 validation.
+# PRIMARY source is the R2 S3 API endpoint (r2.cloudflarestorage.com, SigV4-presigned):
+# the S3 data plane has no CDN throttle (~630 MB/s measured). The Cloudflare custom-domain
+# mirror (models.anim8e2e.ai) routes through the CDN proxy, which throttles sustained
+# multi-GB pulls to <1 MB/s on the free plan and crash-loops the boot — so it is only a
+# FALLBACK, ahead of HuggingFace (whose Xet path also throttles). ~48 GB per cold boot.
 # See .dev/proposals/debug-ltx23-xet-crashloop (headless_factory repo).
 #
 # IMPORTANT: do NOT trust file size alone for "download complete". aria2 pre-allocates
@@ -16,9 +18,44 @@ echo "Starting ComfyUI LTX-2.3 Video Worker"
 echo "=========================================="
 
 MODELS_DIR="${MODELS_DIR:-/comfyui/models}"
-R2_BASE="${R2_BASE:-https://models.anim8e2e.ai}"   # primary source; set empty to force HF-only
+R2_BASE="${R2_BASE:-https://models.anim8e2e.ai}"   # CDN custom-domain mirror (fallback; CDN-throttled)
 PER_FILE_BUDGET="${PER_FILE_BUDGET:-1200}"          # hard per-file wall-clock cap (seconds)
 SPEED_FLOOR="${SPEED_FLOOR:-1M}"                     # abort+retry a source that trickles below this
+
+# R2 S3 API endpoint — PRIMARY source (bypasses the Cloudflare CDN proxy throttle).
+# Credentials are injected as RunPod endpoint env vars (Object-Read-only token), never baked
+# into the image. If any are unset, presign_s3 returns nothing and we fall back to R2_BASE/HF.
+R2_S3_ENDPOINT="${R2_S3_ENDPOINT:-}"                 # e.g. https://<account>.r2.cloudflarestorage.com
+R2_S3_BUCKET="${R2_S3_BUCKET:-anim8-ltx23-models}"
+R2_S3_ACCESS_KEY_ID="${R2_S3_ACCESS_KEY_ID:-}"
+R2_S3_SECRET_ACCESS_KEY="${R2_S3_SECRET_ACCESS_KEY:-}"
+
+# Presign an R2 object as a 1-hour GET URL (SigV4, Python stdlib only — no boto3 dependency).
+# Prints the URL on success; prints nothing and returns 1 if creds are absent.
+presign_s3() {
+    local key="$1"
+    { [ -z "$R2_S3_ENDPOINT" ] || [ -z "$R2_S3_ACCESS_KEY_ID" ] || [ -z "$R2_S3_SECRET_ACCESS_KEY" ]; } && return 1
+    KEY="$key" python3 - <<'PYEOF'
+import os, hashlib, hmac, datetime, urllib.parse
+endpoint = os.environ["R2_S3_ENDPOINT"].rstrip("/"); bucket = os.environ["R2_S3_BUCKET"]; key = os.environ["KEY"]
+ak = os.environ["R2_S3_ACCESS_KEY_ID"]; sk = os.environ["R2_S3_SECRET_ACCESS_KEY"]
+region, service = "auto", "s3"
+host = urllib.parse.urlparse(endpoint).netloc
+now = datetime.datetime.now(datetime.timezone.utc)
+amzdate = now.strftime("%Y%m%dT%H%M%SZ"); datestamp = now.strftime("%Y%m%d")
+scope = f"{datestamp}/{region}/{service}/aws4_request"
+uri = "/" + urllib.parse.quote(f"{bucket}/{key}")
+qp = {"X-Amz-Algorithm": "AWS4-HMAC-SHA256", "X-Amz-Credential": f"{ak}/{scope}",
+      "X-Amz-Date": amzdate, "X-Amz-Expires": "3600", "X-Amz-SignedHeaders": "host"}
+qs = "&".join(f"{urllib.parse.quote(k, safe='-_.~')}={urllib.parse.quote(v, safe='-_.~')}" for k, v in sorted(qp.items()))
+creq = f"GET\n{uri}\n{qs}\nhost:{host}\n\nhost\nUNSIGNED-PAYLOAD"
+def _s(k, m): return hmac.new(k, m.encode(), hashlib.sha256).digest()
+sts = f"AWS4-HMAC-SHA256\n{amzdate}\n{scope}\n{hashlib.sha256(creq.encode()).hexdigest()}"
+kx = _s(_s(_s(_s(("AWS4" + sk).encode(), datestamp), region), service), "aws4_request")
+sig = hmac.new(kx, sts.encode(), hashlib.sha256).hexdigest()
+print(f"{endpoint}{uri}?{qs}&X-Amz-Signature={sig}")
+PYEOF
+}
 
 # basename | dest-subdir | size(bytes) | sha256 | huggingface resolve path
 # Sizes + SHA-256 verified live from HF LFS metadata on 2026-06-27.
@@ -45,12 +82,19 @@ download_model() {
     rm -f "$dest" "$dest.aria2"
 
     local -a srcs=()
-    [ -n "$R2_BASE" ] && srcs+=("${R2_BASE}/${base}")
-    srcs+=("https://huggingface.co/${hf}")
+    local s3url
+    s3url="$(presign_s3 "$base")"        # PRIMARY: R2 S3 data plane (no CDN throttle)
+    [ -n "$s3url" ] && srcs+=("$s3url")
+    [ -n "$R2_BASE" ] && srcs+=("${R2_BASE}/${base}")   # FALLBACK: R2 CDN custom domain
+    srcs+=("https://huggingface.co/${hf}")              # FALLBACK: HuggingFace
 
     local src label attempt
     for src in "${srcs[@]}"; do
-        case "$src" in *://models.anim8e2e.ai/*) label="R2" ;; *) label="HF" ;; esac
+        case "$src" in
+            *.r2.cloudflarestorage.com/*) label="R2-S3" ;;
+            *://models.anim8e2e.ai/*)     label="R2-CDN" ;;
+            *)                            label="HF" ;;
+        esac
         attempt=1
         while [ "$attempt" -le 3 ]; do
             echo "  ↓ ${base} from ${label} (attempt ${attempt})"
@@ -77,7 +121,7 @@ download_model() {
 
 echo ""
 echo "=========================================="
-echo "Downloading models (R2 primary, HF fallback)..."
+echo "Downloading models (R2 S3 primary → R2 CDN → HF fallback)..."
 echo "=========================================="
 fail=0
 while IFS='|' read -r base subdir size sha hf; do
